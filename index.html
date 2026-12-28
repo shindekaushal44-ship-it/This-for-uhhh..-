@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Кровавая роза</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#000;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+{
+const cv=document.getElementById('c');
+const gl=cv.getContext('webgl',{antialias:true,alpha:false});
+if(!gl){document.body.insertAdjacentHTML('beforeend','<p style="color:#fff;padding:20px">Браузер не поддерживает WebGL</p>');}
+else{
+
+let seed=666;
+const R=()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]];
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+const sc=(a,s)=>[a[0]*s,a[1]*s,a[2]*s];
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const len=a=>Math.hypot(a[0],a[1],a[2]);
+const nrm=a=>{const l=len(a)||1;return[a[0]/l,a[1]/l,a[2]/l]};
+const crs=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
+const basis=n=>{const u=nrm(crs(n,Math.abs(n[1])<.9?[0,1,0]:[1,0,0]));return[u,crs(n,u)]};
+const sphere=()=>{const z=R()*2-1,a=R()*6.2832,r=Math.sqrt(1-z*z);return[r*Math.cos(a),z,r*Math.sin(a)]};
+const rot=(v,ax,a)=>{const c=Math.cos(a),s=Math.sin(a);return add(add(sc(v,c),sc(crs(ax,v),s)),sc(ax,dot(ax,v)*(1-c)))};
+
+const S=[],L=[],G=[];let B=0;
+const S2=[],L2=[],G2=[];let UT=-9;
+const pt=(p,c,s,a=1,f=p)=>{S.push(p[0],p[1],p[2],c[0],c[1],c[2],a,s,R(),B);S2.push(f[0],f[1],f[2],UT)};
+const gp=(p,c,s,a,f=p)=>{G.push(p[0],p[1],p[2],c[0],c[1],c[2],a,s,R(),B);G2.push(f[0],f[1],f[2],UT)};
+const ln=(p,q,c,a,fp=p,fq=q)=>{const ph=R();L.push(p[0],p[1],p[2],c[0],c[1],c[2],a,1,ph,B,q[0],q[1],q[2],c[0],c[1],c[2],a,1,ph,B);L2.push(fp[0],fp[1],fp[2],UT,fq[0],fq[1],fq[2],UT)};
+
+const PY=-1.3,LDIR=nrm([.4,.7,-.6]);
+const DEEP=[.2,0,.015],MAIN=[.9,.02,.06],HI=[1,.25,.2],RIM=[.09,0,.01],LEAF=[.11,.2,.07],LEAF_D=[.03,.07,.025],BLOOD=[.6,0,.03];
+
+const DRIPS=[];
+function rose(o,K,b0,n,dens=1,blur=false){
+  const P_=(p,c,sz,f)=>blur?gp(p,c,sz*5,.1,f):pt(p,c,sz,1,f);
+  for(let i=0;i<n;i++){
+    const f=i/n,tc=i*2.39996+R()*.2,span=1.7+f*.8,H=(.11+.075*f)*K,tilt=.03+.4*Math.pow(f,1.2),rb=(.006+.03*f)*K,curl=Math.max(0,f-.6)*1.5;
+    const P=(u,v)=>{const th=tc+u*span/2*(.55+.45*Math.sqrt(v));
+      const rho=rb+Math.pow(v,.55)*H*Math.sin(tilt)*(1+.25*f)+v*v*v*v*curl*.05*K-(1-f)*v*v*.022*K+Math.sin(u*7+i)*.004*K*v;
+      const y=v*H*Math.cos(tilt)-v*v*v*v*v*curl*.1*K+(1-f)*.03*K;return add(o,[Math.cos(th)*rho,y,Math.sin(th)*rho])};
+    const Pc=(u,v)=>{const th=tc+u*span/2*.8,rho=K*(.01+.045*f)*(.25+.75*Math.sin(v*2.6+.25)),y=v*K*(.12+.07*f)+(1-f)*.03*K;return add(o,[Math.cos(th)*rho,y,Math.sin(th)*rho])};
+    UT=b0+.9+(1-f)*1.1;
+    const cnt=Math.round((600+1100*f)*dens);
+    for(let j=0;j<cnt;j++){
+      const u=R()*2-1,vm=1-.3*u*u,v=Math.sqrt(R())*vm,p=P(u,v);
+      const nn=nrm(crs(sub(P(u+.02,v),P(u-.02,v)),sub(P(u,Math.min(vm,v+.02)),P(u,Math.max(0,v-.02))))),dl=Math.abs(dot(nn,LDIR)),sp=Math.pow(dl,16);
+      const lay=.7+.45*((i*.618)%1);let col=mix(DEEP,MAIN,Math.min(1,.1+v*1.25)*(.3+.7*dl)*lay);col=mix(col,DEEP,(1-f)*.35*(1-v));
+      col=add(col,[sp*.7,sp*.18,sp*.16]);
+      if(v>vm-.05)col=mix(col,HI,.45);else if(v<.25)col=mix(col,RIM,.5);if(R()<.06)col=DEEP;
+      B=b0-.3+f*.9+v*.25;if(dens<1)col=sc(col,.6);P_(p,col,2.1+R()*.6,Pc(u,v));
+    }
+    if(blur)continue;
+    B=b0+f*.9+.2;
+    for(let j=0;j<24;j++){const u0=-1+j/12,u1=u0+1/12,v0=1-.3*u0*u0,v1=1-.3*u1*u1;ln(P(u0,v0),P(u1,v1),[1,.2,.16],.12,Pc(u0,v0),Pc(u1,v1))}
+    for(let h=0;h<6;h++){const u=R()*2-1,v=R();gp(P(u,v),[1,0,.05],18+R()*16,.035,Pc(u,v))}
+    if(dens===1&&f>.6&&R()<.7&&DRIPS.length<12){
+      const u=(R()-.5)*.5,vm=1-.3*u*u,tip=P(u,vm);
+      for(let j=0;j<60;j++){const v=.45+j/60*(vm-.45),q=P(u+Math.sin(v*9)*.04,v);B=UT+2.6+j*.012;pt(q,mix([.35,0,.02],[.9,.02,.05],j/60),2.6)}
+      DRIPS.push(tip);
+    }
+  }
+  UT=-9;if(blur)return;
+  for(let k=0;k<5;k++){const a=k*1.2566+.4;
+    for(let j=0;j<220*dens;j++){const t=R(),w=(1-t)*.03*K*(R()-.5);
+      UT=-9;B=b0-.2+t*.3;pt(add(o,[Math.cos(a)*t*.16*K-Math.sin(a)*w,-.02*K-t*t*.08*K,Math.sin(a)*t*.16*K+Math.cos(a)*w]),mix(LEAF_D,LEAF,R()*.8),2)}}
+}
+
+const TOP=[0,-.02,0];
+const stemAt=t=>[Math.sin(t*2.6)*.07-.03*t,PY+(TOP[1]-PY)*t,Math.sin(t*1.7)*.04];
+for(let i=0;i<9000;i++){const t=R(),q=sphere(),p=add(stemAt(t),sc(q,.032));const lit=Math.max(0,q[0]*.6-q[2]*.4);
+  B=.15+t*1.1;pt(p,R()<.05?BLOOD:mix(LEAF_D,LEAF,.3+.7*lit),2.1)}
+for(let k=0;k<9;k++){const t=.08+k*.1+R()*.04,a=R()*6.28,d=nrm([Math.cos(a),-.35,Math.sin(a)]),p=add(stemAt(t),sc(d,.028));
+  B=.15+t*1.1+.2;for(let j=0;j<40;j++){const s=j/40;pt(add(p,sc(d,s*.09)),mix([.3,.07,.04],[.85,.15,.1],s),2.2*(1-s*.6))}}
+function leaflet(base,dir,side,Lf,W,b0){
+  const n=nrm(crs(dir,side));
+  const at=(t,w)=>add(add(add(base,sc(dir,t*Lf)),sc(side,w)),sc(n,Math.sin(t*3.14)*.03*Lf-w*w*2.5/Lf));
+  for(let j=0;j<3200*Lf;j++){const t=R(),hw=W*Math.sin(Math.PI*Math.pow(t,.75)),w=(R()*2-1)*hw,e=Math.abs(w)/(hw||1);
+    B=b0+t*.4;UT=b0+.35;pt(at(t,w),e<.07?[.22,.3,.12]:(R()<.025?BLOOD:mix(LEAF,LEAF_D,e*.6+R()*.3)),2.1,1,at(t*.3,w*.1))}
+  for(let j=0;j<=22;j++){const t=j/22,hw=W*Math.sin(Math.PI*Math.pow(t,.75))*(1+.18*(j%2));
+    for(const sg of[-1,1]){const t2=Math.min(1,t+1/22),h2=W*Math.sin(Math.PI*Math.pow(t2,.75))*sg;B=b0+.45;ln(at(t,hw*sg),at(t2,h2),[.35,.45,.2],.16,at(t*.3,hw*sg*.1),at(t2*.3,h2*.1))}}
+  UT=-9;
+}
+function leaf(t,ang,size,b0){
+  const p=stemAt(t),d=nrm([Math.cos(ang),.45,Math.sin(ang)]),side=nrm(crs(d,[0,1,0]));
+  const end=add(p,sc(d,.32*size));
+  for(let j=0;j<300;j++){const s=R();B=b0+s*.2;pt(add(mix(p,end,s),sc(sphere(),.008)),mix(LEAF_D,LEAF,R()),1.8)}
+  leaflet(end,nrm(add(d,[0,.1,0])),side,.34*size,.12*size,b0+.2);
+  for(const sg of[-1,1]){const dd=nrm(add(d,sc(side,sg*.9)));leaflet(add(p,sc(d,.17*size)),dd,nrm(crs(dd,[0,1,0])),.26*size,.095*size,b0+.15)}
+}
+leaf(.42,2.6,1.25,.7);leaf(.66,-.3,1.05,.9);leaf(.24,.9,.9,.6);
+
+rose(TOP,3.1,1.3,50);
+
+{const base=stemAt(0);
+ for(let k=0;k<3;k++){let prev=null;for(let i=0;i<=80;i++){const t=i/80,c=stemAt(t*.32),a=t*14+k*2.1,
+   p=add(c,[Math.cos(a)*.045,0,Math.sin(a)*.045]);B=.3+t*1.2;if(prev)ln(prev,p,[1,.1,.1],.5);
+   pt(p,[.9,.05,.08],2);prev=p}}
+}
+
+const FIELD=[];
+for(let i=0;i<22;i++){const x=(R()-.5)*4.6,z=.5+R()*2.1;if(Math.abs(x)<.55&&z<1.2)continue;FIELD.push([x,PY+.15+R()*.45+z*.1,z])}
+FIELD.sort((a,b)=>b[2]-a[2]);
+for(const[x,y,z]of FIELD){const near=z<1.3,b0=1.6+R()*1.4+z*.4;
+  for(let i=0;i<(near?700:160);i++){const t=R();B=b0-1+t*.9;const q=[x+Math.sin(t*3)*.02,PY+(y-PY)*t,
